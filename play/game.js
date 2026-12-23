@@ -472,6 +472,7 @@ $('heroLeft').onclick=()=>{heroAngle-=Math.PI/4};$('heroRight').onclick=()=>{her
 heroViewport.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){heroAngle+=(e.key==='ArrowLeft'?-1:1)*Math.PI/8;e.preventDefault();e.stopPropagation()}});
 function openArmory(){state='armory';paused=false;show('heroScreen',false);show('menu',false);show('hud',false);show('modal',false);show('armoryScreen');inspected=save.equipped;renderArmory()}
 function renderArmory(){
+ if(typeof save.brains==='string'&&save.brains.trim()!==''&&Number.isFinite(Number(save.brains)))save.brains=Number(save.brains);
  $('armBank').textContent=save.gold;$('armBrains').textContent=save.brains;
  $('guns').innerHTML=GUNS.map(g=>{const r=rarityOf(g.id);return '<button class="gunCard '+(g.id===inspected?'active':'')+'" style="--rarity:'+r.color+'" data-gun="'+g.id+'">'+gunArt(g)+'<b>'+g.name+'</b><span class="rarityTag">'+r.name+'</span><small>'+g.kind+' · <span class="price">'+(save.owned.includes(g.id)?g.id===save.equipped?'Équipée':'Possédée':g.cost+' 🧠')+'</span></small></button>'}).join('');
  document.querySelectorAll('[data-gun]').forEach(x=>x.onclick=()=>{inspected=x.dataset.gun;renderArmory()});
@@ -483,7 +484,12 @@ function renderArmory(){
  $('gunDetail').innerHTML='<div class="weaponSummary"><div class="rarityTag">'+r.name+'</div><h3>'+g.name+'</h3><div class="weaponShowcase" style="--rarity:'+r.color+'">'+gunArt(g,tier,true)+'<div class="weaponShowcaseActions"><button id="seeRarities" type="button">Voir les raretés</button><button id="photoCredits" type="button">Crédits photos</button></div></div><p>'+g.desc+'</p>'+ctl+evo+'</div><div class="upgrades">'+UP.map(a=>{let level=localUpgrade(g.id,a.key),cost=upgradeCost(g.id,a.key);return '<div class="upgrade"><div><b>'+a.name+'</b><small>'+vals[a.key]+' · Niv. '+level+'/5</small><div class="rankSteps" aria-hidden="true">'+Array.from({length:5},(_,i)=>'<i class="'+(i<level?'filled':'')+'"></i>').join('')+'</div></div><button data-up="'+a.key+'" '+(!owned||level>=5?'disabled':'')+'>'+(level>=5?'MAX':cost+' ●')+'</button></div>'}).join('')+'<button id="openGlobalWeapon" class="secondary globalWeaponButton" '+(!owned||progress>=max?'disabled':'')+'>AMÉLIORATION GLOBALE</button><div id="bulkWeapon" class="bulkWeapon hidden"></div></div>';
  $('seeRarities').onclick=()=>showRarityGallery(g);$('photoCredits').onclick=showPhotoCredits;$('openGlobalWeapon').onclick=()=>renderGlobalWeapon(g.id,'all');
  if($('equip'))$('equip').onclick=()=>{if(!owned)return;save.equipped=g.id;persist();renderArmory()};
- if($('purchase'))$('purchase').onclick=()=>{if(save.brains>=g.cost&&!save.owned.includes(g.id)){save.brains-=g.cost;save.owned.push(g.id);save.equipped=g.id;persist();playSound('coin');renderArmory()}};
+ if($('purchase')){
+ const button=$('purchase');
+ const purchase=()=>{if(save.owned.includes(g.id))return;const balance=Number(save.brains);if(!Number.isFinite(balance)||balance<g.cost){renderArmory();return}save.brains=balance-g.cost;save.owned.push(g.id);save.equipped=g.id;persist();renderArmory();playSound('coin')};
+ button.addEventListener('pointerup',e=>{if(e.pointerType==='touch'||e.pointerType==='pen'){e.preventDefault();e.stopPropagation();purchase()}});
+ button.addEventListener('click',purchase);
+ }
  if($('evolveWeapon'))$('evolveWeapon').onclick=()=>{if(evolveWeapon(g.id)){playSound('coin');renderArmory()}};
  document.querySelectorAll('[data-up]').forEach(btn=>btn.onclick=()=>{bulkCount=1;renderBulkWeapon(g.id,btn.dataset.up)});localize($('armoryScreen'))
 }

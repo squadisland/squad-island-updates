@@ -1,19 +1,21 @@
 'use strict';
 // Shared construction rules for both editors.
 const WALL_TIERS=[
- {id:'wall',name:'Bois',cost:30,hp:170,color:'#b39a69'},
- {id:'stonewall',name:'Pierre',cost:75,hp:350,color:'#969e96'},
- {id:'concretewall',name:'Béton',cost:145,hp:650,color:'#b1b8ae'},
- {id:'steelwall',name:'Acier',cost:245,hp:1100,color:'#788d99'},
- {id:'armoredwall',name:'Acier blindé',cost:410,hp:1800,color:'#525e6b'},
- {id:'titaniumwall',name:'Titane',cost:700,hp:3000,color:'#a2c6d6'}
+ {id:'wall',name:'Bois',cost:30,hp:255,height:44,color:'#b39a69'},
+ {id:'stonewall',name:'Pierre',cost:75,hp:525,height:46,color:'#969e96'},
+ {id:'concretewall',name:'Béton',cost:145,hp:975,height:48,color:'#b1b8ae'},
+ {id:'steelwall',name:'Acier',cost:245,hp:1650,height:50,color:'#788d99'},
+ {id:'armoredwall',name:'Acier blindé',cost:410,hp:2700,height:53,color:'#525e6b'},
+ {id:'titaniumwall',name:'Titane',cost:700,hp:4500,height:56,color:'#a2c6d6'}
 ];
 function wallTier(b){return WALL_TIERS.findIndex(t=>t.id===b.id)}
 function isWall(b){return wallTier(b)>=0}
+function wallTop(b){return b?WALL_TIERS[wallTier(b)]?.height||0:0}
 function wallDef(t){return {...t,name:'Barricade · '+t.name,rad:49,w:94,d:24,icon:'▤',desc:t.hp+' PV'}}
 function buildPrice(b){return b.id==='turret'?70+5*buildings.filter(o=>o.id==='turret'&&o.hp>0).length:b.cost}
 function buildCandidate(b){return {...b,cost:buildPrice(b)}}
 function endPoints(b){const a=b.angle||0,x=Math.cos(a)*b.w/2,y=Math.sin(a)*b.w/2;return [{x:b.x-x,y:b.y-y},{x:b.x+x,y:b.y+y}]}
+function squareAngle(angle,reference=0){return reference+Math.round((angle-reference)/(Math.PI/2))*Math.PI/2}
 function joinedWalls(a,b){
  if(!isWall(a)||!isWall(b))return false;
  const ea=endPoints(a),eb=endPoints(b);
@@ -25,16 +27,19 @@ function joinedWalls(a,b){
 }
 function snapWall(b,exclude=null){
  if(!save.snapWalls||!isWall(b))return b;
- const own=endPoints(b);let best=null,dd=29;
+ let best={...b,angle:squareAngle(b.angle)},dd=29;
  for(const o of buildings){if(o===exclude||o.hp<=0||!isWall(o))continue;
+  const aligned={...b,angle:squareAngle(b.angle,o.angle||0)};
+  const own=endPoints(aligned);
   for(const ep of endPoints(o)){
    if(buildings.some(k=>k!==o&&k!==exclude&&k.hp>0&&isWall(k)&&endPoints(k).some(e=>dist(e,ep)<2.1)))continue;
-   for(const e of own){const d=dist(ep,e);if(d>=dd)continue;const q={...b,x:b.x+ep.x-e.x,y:b.y+ep.y-e.y,snapped:true};if(joinedWalls(q,o)){dd=d;best=q}}
+   for(const e of own){const d=dist(ep,e);if(d>=dd)continue;const q={...aligned,x:b.x+ep.x-e.x,y:b.y+ep.y-e.y,snapped:true};if(joinedWalls(q,o)){dd=d;best=q}}
   }
  }
- return best||b
+ return best
 }
-function canChain(b){return save.chainBuild&&!b.skillTurret&&materials>=buildPrice(buildDefinition(b.id))}
+function canChain(b,pendingCost=0){return save.chainBuild&&!b.skillTurret&&materials-pendingCost>=buildPrice(buildDefinition(b.id))}
+function buildRotationStep(b){return save.snapWalls&&b&&isWall(b)?90:45}
 const TURRET_UP=[
  {key:'damage',name:'Dégâts',base:30},
  {key:'rate',name:'Cadence',base:35},
@@ -42,7 +47,7 @@ const TURRET_UP=[
  {key:'hp',name:'Résistance',base:20}
 ];
 function turretLevel(b,k){return clamp(Number(b.up?.[k])||0,0,10)}
-function turretValue(b,k,level=turretLevel(b,k)){return k==='damage'?15+4*level:k==='rate'?2.3+.23*level:k==='range'?320+25*level:110+30*level}
+function turretValue(b,k,level=turretLevel(b,k)){return k==='damage'?15+4*level:k==='rate'?2.3+.23*level:k==='range'?320+25*level:165+45*level}
 function turretCost(b,k){const a=TURRET_UP.find(t=>t.key===k),l=turretLevel(b,k);return a&&l<10?Math.ceil(a.base*Math.pow(1.35,l)):Infinity}
 function upgradeEligible(b){return b&&b.hp>0&&buildings.includes(b)&&(b.id==='turret'||isWall(b))}
 function upgradeTargets(b,all){return all?buildings.filter(x=>upgradeEligible(x)&&(b.id==='turret'?x.id==='turret':isWall(x))):upgradeEligible(b)?[b]:[]}

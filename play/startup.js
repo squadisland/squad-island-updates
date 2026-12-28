@@ -13,7 +13,10 @@ function syncStartup(){
  }
  show('platformGate',introDone&&!save.platform);
  const blocked=portraitNow||!introDone||!save.platform;
- for(const id of ['menu','hud','armoryScreen','heroScreen','modal'])$(id).inert=blocked;
+ const onlineOverlayOpen=!$('coopPanel').hidden||!$('socialPanel').hidden;
+ for(const id of ['menu','hud','armoryScreen','heroScreen','modal','coopPanel','socialPanel']){
+  $(id).inert=blocked||(id==='menu'&&onlineOverlayOpen)
+ }
 }
 async function requestLandscape(fullscreen=false){
  if(fullscreen){

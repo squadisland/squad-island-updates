@@ -12,7 +12,12 @@ function drawHeroMesh(api,m,sh,e,preview=false){
  const id=e.hero||save.hero||'soldier',c=HERO_STYLES[id]||HERO_STYLES.soldier;
  const titan=id==='titan',shadowHero=id==='shadow',berserker=id==='berserker',eng=id==='engineer',soldier=id==='soldier';
  const scale=c.scale,wide=c.width,angle=e.angle||0,lift=preview?0:e.z||0,detail=e.coopLowDetail?{...graphicsPreset(),segments:5,bands:3}:graphicsPreset(),headScale=1.13;
- const origin=coord(e.x,e.y,lift,angle),q=(x,y,z)=>{const head=z>=47?headScale:1;return origin(x*scale*head,y*wide*scale*head,(z>=47?47+(z-47)*head:z)*scale)};
+ const landing=preview||!e.landing?0:Math.sin(Math.PI*(1-.75*clamp(e.landing/LANDING_DURATION,0,1)));
+ const origin=coord(e.x,e.y,lift,angle),q=(x,y,z)=>{
+  const head=z>=47?headScale:1;
+  const bend=4.8*landing*clamp((z-8)/19,0,1);
+  return origin(x*scale*head,y*wide*scale*head,((z>=47?47+(z-47)*head:z)-bend)*scale)
+ };
  const rnd=(x,y,z,rx,ry,rz,col,segments=12,bands=7)=>sphere(m,...q(x,y,z),rx*scale*(z>=47?headScale:1),ry*wide*scale*(z>=47?headScale:1),rz*scale*(z>=47?headScale:1),angle,col,preview?segments:Math.min(segments,detail.segments),preview?bands:Math.min(bands,detail.bands),true);
  const box=(x,y,z,w,d,h,col,extra=0,top=null)=>cube(m,...q(x,y,z),w*scale,d*wide*scale,h*scale,angle+extra,col,top);
  const seam=(a,b,w,col)=>beam(m,q(...a),q(...b),w*scale,col);
@@ -35,12 +40,12 @@ function drawHeroMesh(api,m,sh,e,preview=false){
   for(const [r,sign] of [[rows[0],-1],[rows[rows.length-1],1]])for(let i=0;i<n;i++)tri(m,q(r[1],r[2],r[0]),at(r,i*TAU/n),at(r,(i+1)*TAU/n),col,[0,0,sign]);
  }
  if(!preview){shadow(sh,e.x,e.y,13*scale*(1-lift*.004),9*wide*scale*(1-lift*.004),5+lift*.12,7+lift*.16,.30-lift*.003,angle);ring(sh,e.x,e.y,22,22,.95,[.68,.90,.63,.78],0,2.2);if(e.skillRemaining>0){const r=27+Math.sin(time*5)*2;ring(sh,e.x,e.y,r,r,1.15,c.trim,0,2.1)}}
- const gait=preview?0:Math.sin(e.step||0)*6.5,tuck=e.vz!==0&&lift>0?Math.min(lift*.15,6):0;
+ const gait=preview?0:Math.sin(e.step||0)*6.5,tuck=e.vz&&lift>0?Math.min(lift*.15,6):0;
  const pelvisZ=27-(!preview&&e.vz<0?Math.max(0,1-lift/10)*2:0);
  // Articulated feet, fitted trousers, armored knees and soles.
  for(const side of [-1,1]){
   const off=preview?(side===1?2.3:-1.6):gait*side, footZ=Math.max(0,off*.36)+tuck*.5,thigh=side*(titan?5:4.5);
-  const hip=[-.1,thigh,pelvisZ],knee=[off*.55+tuck,side*4.5,15+footZ*.4],ankle=[off,side*4.5,5+footZ];
+  const hip=[-.1,thigh,pelvisZ],knee=[off*.55+tuck+landing*3.5,side*4.5,15+footZ*.4],ankle=[off,side*4.5,5+footZ];
   limb(hip,knee,titan?4.7:4.1,3.0,c.pants,11);rnd(...knee,3.05,3,3.15,c.pants,9,5);limb(knee,ankle,3.2,2.25,c.dark,10);
   // Raised shin guards, knee plates and boot toe.
   rnd(knee[0]+2.35,knee[1],knee[2],1.65,titan?3.5:2.7,2.8,c.metal,9,5);
@@ -150,12 +155,13 @@ function drawHeroMesh(api,m,sh,e,preview=false){
   seam([4.2,-1.0,53.7],[4.2,1.0,53.7],.65,c.metal)
  }
  if(!preview){
-  const length=gun.id==='p9'?12:gun.id==='spectre'?36:gun.id==='atlas'?29:24,center=15.5,rankColor=gun.rarityRank>0?gun.rarity.color:'#9aa096';
+  const weaponId=e.weapon||gun.id,rank=e.weaponRarity??gun.rarityRank;
+  const length=weaponId==='p9'?12:weaponId==='spectre'?36:weaponId==='atlas'?29:24,center=15.5,rankColor=rank>0?RARITIES[rank].color:'#9aa096';
   rnd(center,0,30.9,length*.53,2.15,2.3,'#2d3838',10,5);box(center,0,31.0,length,3.6,2.1,'#45514d',0,rankColor);
-  if(gun.rarityRank>0){box(center,2,31.8,length*.67,.6,.75,rankColor);box(center,-2,31.8,length*.67,.6,.75,rankColor)}
-  if(gun.id==='famas'){box(center-7,0,29.3,9,4.7,4.6,'#46524a');box(center-6,0,24,3.8,3.1,7.3,'#56635a');box(center,0,35,16,1.7,1.4,'#6e7c70');box(center-7,0,32.4,1.5,1.6,3,'#66776a');box(center+7,0,32.4,1.5,1.6,3,'#66776a')}if(gun.id==='spectre')box(center,0,34,8,2.4,2.5,'#263833');if(gun.id==='atlas')box(center,0,24,7,6,6,'#65705d');
-  box(center-4,0,27.0,3.0,2.75,4.7,'#333b37');if(gun.id!=='p9'&&gun.id!=='famas'){box(center+1,0,26,3.0,2.4,5.5,'#555a51');box(center-8.5,0,29.5,5,4.1,3.5,'#3b4541')}
+  if(rank>0){box(center,2,31.8,length*.67,.6,.75,rankColor);box(center,-2,31.8,length*.67,.6,.75,rankColor)}
+  if(weaponId==='famas'){box(center-7,0,29.3,9,4.7,4.6,'#46524a');box(center-6,0,24,3.8,3.1,7.3,'#56635a');box(center,0,35,16,1.7,1.4,'#6e7c70');box(center-7,0,32.4,1.5,1.6,3,'#66776a');box(center+7,0,32.4,1.5,1.6,3,'#66776a')}if(weaponId==='spectre')box(center,0,34,8,2.4,2.5,'#263833');if(weaponId==='atlas')box(center,0,24,7,6,6,'#65705d');
+  box(center-4,0,27.0,3.0,2.75,4.7,'#333b37');if(weaponId!=='p9'&&weaponId!=='famas'){box(center+1,0,26,3.0,2.4,5.5,'#555a51');box(center-8.5,0,29.5,5,4.1,3.5,'#3b4541')}
   limb([center+length*.40,0,32.1],[center+length*.57,0,32.1],1.12,1.12,'#293330',8);
-  if(e.reload>0&&e.reload/gun.reload>.15&&e.reload/gun.reload<.78&&gun.id!=='p9'){box(center-1,2.3,20+6*Math.sin((e.reload/gun.reload)*Math.PI),3.7,2.5,5.3,'#546158')}if(e.flash>0&&state==='game')rnd(center+length*.72,0,32.4,4.7,2.2,2.1,'#ffcb71',7,4)
+  if(e.reload>0&&e.reload/gun.reload>.15&&e.reload/gun.reload<.78&&weaponId!=='p9'){box(center-1,2.3,20+6*Math.sin((e.reload/gun.reload)*Math.PI),3.7,2.5,5.3,'#546158')}if(e.flash>0&&state==='game')rnd(center+length*.72,0,32.4,4.7,2.2,2.1,'#ffcb71',7,4)
  }
 }

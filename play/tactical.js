@@ -97,7 +97,11 @@
  function confirmDraft(){
   if(!allowed()||!draft||reason())return false;
   const b=candidate();
-  if(window.coopTest?.active){if(draft.original)return false;window.coopTest.build({...b,tactical:true});draft=null;selectedDefense=null;notice('Demande de construction envoyée',true);refresh();flag();return true;}
+  if(window.coopTest?.active){
+   if(draft.original||!window.coopTest.build({...b,tactical:true}))return false;
+   draft=canChain(b,window.coopTest.guest?b.cost:0)?{def:buildDefinition(b.id),x:null,y:null,angle:b.angle,original:null}:null;
+   selectedDefense=null;refresh();flag();return true
+  }
   if(draft.original){
    const original=draft.original,delta=b.angle-(original.angle||0);
    original.x=b.x;original.y=b.y;original.angle=b.angle;
@@ -208,7 +212,8 @@
  $('tacGrid').onclick=()=>{grid=!grid;if(grid&&draft&&candidate())setPoint(draft.x,draft.y);updateTools();flag()};
  $('tacRanges').onclick=()=>{ranges=!ranges;updateTools();flag()};
  $('tacAngle').oninput=e=>setAngle(e.target.value);
- $('tacRotateLeft').onclick=()=>setAngle(getAngle()-45);$('tacRotateRight').onclick=()=>setAngle(getAngle()+45);
+ $('tacRotateLeft').onclick=()=>setAngle(getAngle()-buildRotationStep(draft?.def));
+ $('tacRotateRight').onclick=()=>setAngle(getAngle()+buildRotationStep(draft?.def));
  $('tacCancel').onclick=cancelDraft;$('tacConfirm').onclick=confirmDraft;
  $('tacMove').onclick=moveSelected;$('tacRepair').onclick=repairSelected;$('tacDemolish').onclick=promptDemolish;
  $('tacDemolishCancel').onclick=()=>{demolishing=false;refresh()};$('tacDemolishConfirm').onclick=demolishSelected;

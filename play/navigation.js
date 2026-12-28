@@ -47,8 +47,12 @@ function freePoint(x,y,r=14){
  }
  return {x:CX,y:CY}
 }
-function moveSolid(x,y,nx,ny,r,limit=.89,z=null){
- const blocked=(x,y)=>z===null?solidAt(x,y,r):walkSolidAt(x,y,r,z);
+function moveSolid(x,y,nx,ny,r,limit=.89,z=null,blockWalls=false){
+ const blocked=(x,y)=>{
+  if(z===null)return solidAt(x,y,r);
+  if(walkSolidAt(x,y,r,z))return true;
+  return blockWalls&&buildings.some(b=>b.hp>0&&z<wallTop(b)-.25&&footprint(b,x,y,r))
+ };
  const count=Math.max(1,Math.ceil(Math.hypot(nx-x,ny-y)/7)),dx=(nx-x)/count,dy=(ny-y)/count;
  for(let i=0;i<count;i++){
   const both=dryPoint(x+dx,y+dy,limit);
